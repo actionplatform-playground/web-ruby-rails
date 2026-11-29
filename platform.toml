@@ -1,0 +1,21 @@
+[project]
+name = "web-ruby-rails"
+type = "web"
+stack = "ruby"
+template = "rails"
+ci = "github"
+language = "ruby"
+
+[source_host]
+kind = "github"
+repo = "actionplatform-playground/web-ruby-rails"
+
+[release]
+strategy = "semver"
+changelog = "conventional"
+
+[build]
+start = "bin/rails server -b 0.0.0.0 -p ${PORT:-8000}"
+
+[gitflow.protection]
+enforce = true
