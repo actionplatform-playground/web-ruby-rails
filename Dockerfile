@@ -1,4 +1,4 @@
-FROM ruby:4.0-slim AS build
+FROM ruby:3.3-slim AS build
 WORKDIR /app
 ENV BUNDLE_WITHOUT=development:test BUNDLE_FROZEN=1
 RUN apt-get update \
@@ -8,7 +8,7 @@ COPY Gemfile Gemfile.lock ./
 RUN bundle install \
  && rm -rf /usr/local/bundle/cache /usr/local/bundle/ruby/*/cache
 
-FROM ruby:4.0-slim
+FROM ruby:3.3-slim
 WORKDIR /app
 ENV RAILS_ENV=production PORT=8000 BUNDLE_WITHOUT=development:test BUNDLE_FROZEN=1
 RUN useradd --system --uid 1000 --create-home app
