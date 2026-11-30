@@ -2,10 +2,21 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: web-ruby-rails — ruby web app on Lambda (Lambda Web Adapter) behind an HTTP API
 
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks:
+        - E3030
+
 Parameters:
   Stage:
     Type: String
     Default: dev
+  Architecture:
+    Type: String
+    Default: arm64
+    AllowedValues: [arm64, x86_64]
+    Description: The function's instruction set; Ruby and Node deploy on the arch their native dependencies were built for.
   DomainName:
     Type: String
     Default: ''
@@ -22,17 +33,38 @@ Parameters:
     Type: String
     Default: /
     Description: IAM path of the execution role SAM creates (a connected account's /action-platform/<prefix>/).
+  ActionPlatformOrganization:
+    Type: String
+    Default: ''
+    Description: The organization on Action Platform, set on every deploy it runs. Empty skips the labels.
+  ActionPlatformProject:
+    Type: String
+    Default: ''
+  ActionPlatformApp:
+    Type: String
+    Default: ''
+  ActionPlatformRelease:
+    Type: String
+    Default: ''
+  ActionPlatformRepository:
+    Type: String
+    Default: ''
+  ActionPlatformPrefix:
+    Type: String
+    Default: ''
 
 Conditions:
   IsProd: !Equals [!Ref Stage, prod]
+  IsArm64: !Equals [!Ref Architecture, arm64]
   HasPermissionsBoundary: !Not [!Equals [!Ref PermissionsBoundaryArn, '']]
   HasCustomDomain: !Not [!Equals [!Ref DomainCertificateArn, '']]
+  HasActionPlatform: !Not [!Equals [!Ref ActionPlatformApp, '']]
 
 Globals:
   Function:
     Timeout: 30
     MemorySize: 512
-    Architectures: [arm64]
+    Architectures: [!Ref Architecture]
 
 Resources:
   ApiFunction:
@@ -44,6 +76,10 @@ Resources:
           ignore_checks: [E3031]
     Properties:
       FunctionName: !Sub "${AWS::StackName}-api"
+      Description: !If
+        - HasActionPlatform
+        - !Sub "${ActionPlatformApp} (${ActionPlatformProject}) · ${Stage} · managed by Action Platform"
+        - !Ref AWS::NoValue
       CodeUri: .
       Handler: run.sh
       Runtime: ruby3.3
@@ -51,7 +87,10 @@ Resources:
       PermissionsBoundary: !If [HasPermissionsBoundary, !Ref PermissionsBoundaryArn, !Ref AWS::NoValue]
       RolePath: !Ref RolePath
       Layers:
-        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:25
+        - !If
+          - IsArm64
+          - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:25
+          - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerX86:25
       Environment:
         Variables:
           SCOPE: !Ref Stage
@@ -77,6 +116,16 @@ Resources:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: $default
+      Tags:
+        Name: !Ref AWS::StackName
+        action-platform:organization: !Ref ActionPlatformOrganization
+        action-platform:project: !Ref ActionPlatformProject
+        action-platform:app: !Ref ActionPlatformApp
+        action-platform:scope: !Ref Stage
+        action-platform:release: !Ref ActionPlatformRelease
+        action-platform:repository: !Ref ActionPlatformRepository
+        action-platform:managed-by: action-platform
+        action-platform:prefix: !Ref ActionPlatformPrefix
       RouteSettings:
         "$default":
           ThrottlingRateLimit: 100
@@ -90,6 +139,16 @@ Resources:
       DomainNameConfigurations:
         - CertificateArn: !Ref DomainCertificateArn
           EndpointType: REGIONAL
+      Tags:
+        Name: !Ref AWS::StackName
+        action-platform:organization: !Ref ActionPlatformOrganization
+        action-platform:project: !Ref ActionPlatformProject
+        action-platform:app: !Ref ActionPlatformApp
+        action-platform:scope: !Ref Stage
+        action-platform:release: !Ref ActionPlatformRelease
+        action-platform:repository: !Ref ActionPlatformRepository
+        action-platform:managed-by: action-platform
+        action-platform:prefix: !Ref ActionPlatformPrefix
 
   ApiDomainMapping:
     Type: AWS::ApiGatewayV2::ApiMapping
