@@ -14,8 +14,10 @@ repo = "actionplatform-playground/web-ruby-rails"
 strategy = "semver"
 changelog = "conventional"
 
-[build]
-start = "bin/rails server -b 0.0.0.0 -p ${PORT:-8000}"
-
 [gitflow.protection]
 enforce = true
+
+[services]
+
+[deploy]
+target = "aws/lambda"
